@@ -6,5 +6,5 @@ import com.pastevault.core.model.dto.response.PasteResponse;
 
 public interface PasteService {
     PasteResponse createPaste(CreatePasteRequest request);
-    PasteResponse getPasteById(Long id);
+    PasteResponse getPasteByShortCode(String shortCode);
 }
