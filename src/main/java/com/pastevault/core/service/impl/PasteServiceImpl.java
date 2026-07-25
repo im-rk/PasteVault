@@ -1,10 +1,12 @@
 package com.pastevault.core.service.impl;
 
+import com.pastevault.core.exception.PasteNotFoundException;
 import com.pastevault.core.model.dto.request.CreatePasteRequest;
 import com.pastevault.core.model.dto.response.PasteResponse;
 import com.pastevault.core.model.entity.PasteMetaData;
 import com.pastevault.core.repository.PasteMetadataRepository;
 import com.pastevault.core.service.StorageService;
+import com.pastevault.core.util.Base62Encoder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,6 +21,7 @@ public class PasteServiceImpl implements com.pastevault.core.service.PasteServic
 
     private final StorageService storageService;
     private final PasteMetadataRepository pasteMetadataRepository;
+    private final Base62Encoder base62Encoder;
 
     @Override
     public PasteResponse createPaste(CreatePasteRequest request) {
@@ -43,17 +46,24 @@ public class PasteServiceImpl implements com.pastevault.core.service.PasteServic
                 .hasPassword(request.getPassword()!=null && !request.getPassword().isEmpty())
                 .build();
         PasteMetaData savedMetaData=pasteMetadataRepository.save(metaData);
+        String shortCode= base62Encoder.encode(savedMetaData.getId());
+        savedMetaData.setShortCode(shortCode);
+        pasteMetadataRepository.save(savedMetaData);
 
         return mapToResponse(savedMetaData, request.getContent());
     }
 
-    @Override
+
     @Transactional(readOnly = true)
-    public PasteResponse getPasteById(Long id) {
-        PasteMetaData metaData= pasteMetadataRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Paste not found with id: " + id));
-        byte[] contentBytes=storageService.retrieve(metaData.getContentHash());
-        String content=new String(contentBytes, StandardCharsets.UTF_8);
+    public PasteResponse getPasteByShortCode(String shortCode) {
+        long id = base62Encoder.decode(shortCode);
+
+        PasteMetaData metaData = pasteMetadataRepository.findById(id)
+                .orElseThrow(() -> new PasteNotFoundException("Paste not found for short code: " + shortCode));
+
+        byte[] contentBytes = storageService.retrieve(metaData.getContentHash());
+        String content = new String(contentBytes, StandardCharsets.UTF_8);
+
         return mapToResponse(metaData, content);
     }
 
